@@ -2,6 +2,115 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+static int	word_count(char const *s, char c)
+{
+	int	i;
+	int	count;
+
+	i = 0;
+	count = 0;
+	while (s[i])
+	{
+		if (s[i] != c)
+		{
+			count++;
+			while (s[i] && s[i] != c)
+				i++;
+		}
+		else
+			i++;
+	}
+	return (count);
+}
+
+static char	*word_dup(char const *s, char c)
+{
+	char	*word;
+	int		len;
+	int		i;
+
+	len = 0;
+	while (s[len] && s[len] != c)
+		len++;
+	word = malloc(sizeof(char) * (len + 1));
+	if (!word)
+		return (NULL);
+	i = 0;
+	while (i < len)
+	{
+		word[i] = s[i];
+		i++;
+	}
+	word[i] = '\0';
+	return (word);
+}
+
+static void	free_words(char **words, int count)
+{
+	int	i;
+
+	i = 0;
+	while (i < count)
+	{
+		free(words[i]);
+		i++;
+	}
+	free(words);
+}
+
+static int	fill_words(char **words, char const *s, char c, int count)
+{
+	int	i;
+	int	j;
+
+	i = 0;
+	j = 0;
+	while (s[i] && j < count)
+	{
+		while (s[i] == c)
+			i++;
+		if (s[i])
+		{
+			words[j] = word_dup(s + i, c);
+			if (!words[j])
+			{
+				free_words(words, j);
+				return (0);
+			}
+			j++;
+			while (s[i] && s[i] != c)
+				i++;
+		}
+	}
+	words[j] = NULL;
+	return (1);
+}
+
+char	**ft_split(char const *s, char c)
+{
+	char	**words;
+	int		count;
+
+	if (!s)
+		return (NULL);
+	count = word_count(s, c);
+	words = malloc(sizeof(char *) * (count + 1));
+	if (!words)
+		return (NULL);
+	if (!fill_words(words, s, c, count))
+		return (NULL);
+	return (words);
+}
+void	free_split(char **w)
+{
+	int	i;
+
+	i = 0;
+	while (w[i])
+		free(w[i++]);
+	free(w);
+}
+
 static int	parse_int(char *s, int *out)
 {
 	int		i;
@@ -58,24 +167,76 @@ static void	error_exit(int *t)
 	exit(1);
 }
 
+static int	count_tokens(int argc, char **argv)
+{
+	int		i;
+	int		total;
+	int		k;
+	char	**w;
+
+	i = 1;
+	total = 0;
+	while (i < argc)
+	{
+		w = ft_split(argv[i], ' ');
+		if (!w)
+			return (-1);
+		k = 0;
+		while (w[k])
+			k++;
+		total += k;
+		free_split(w);
+		i++;
+	}
+	return (total);
+}
+
+static int	fill_ints(int *t, int argc, char **argv)
+{
+	int		i;
+	int		n;
+	int		k;
+	char	**w;
+
+	i = 1;
+	n = 0;
+	while (i < argc)
+	{
+		w = ft_split(argv[i], ' ');
+		if (!w)
+			return (-1);
+		k = -1;
+		while (w[++k])
+		{
+			if (!parse_int(w[k], &t[n++]))
+			{
+				free_split(w);
+				return (-1);
+			}
+		}
+		free_split(w);
+		i++;
+	}
+	return (n);
+}
+
 int	main(int argc, char **argv)
 {
 	int	*t;
-	int	i;
+	int	n;
 
 	if (argc < 2)
 		return (0);
-	t = malloc(sizeof(int) * (argc - 1));
+	n = count_tokens(argc, argv);
+	if (n <= 0)
+	{
+		write(2, "Error\n", 6);
+		return (1);
+	}
+	t = malloc(sizeof(int) * n);
 	if (!t)
 		return (1);
-	i = 0;
-	while (i < argc - 1)
-	{
-		if (!parse_int(argv[i + 1], &t[i]))
-			error_exit(t);
-		i++;
-	}
-	if (has_dup(t, argc - 1))
+	if (fill_ints(t, argc, argv) < 0 || has_dup(t, n))
 		error_exit(t);
 	free(t);
 	return (0);
